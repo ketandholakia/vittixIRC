@@ -80,7 +80,8 @@ class _ChannelListScreenState extends State<ChannelListScreen> {
         controller.joinChannel(channel.name);
       },
       emptyMessage: 'No channels reported by the server yet.',
-      searchingEmptyMessage: 'No matching channels for the current search and filters.',
+      searchingEmptyMessage:
+          'No matching channels for the current search and filters.',
       loadingMessage: 'Loading network channel list...',
     );
   }

@@ -26,7 +26,8 @@ class UploadController extends ChangeNotifier {
 
   bool get hasPendingUploads {
     return _uploads.any(
-      (u) => u.status == UploadStatus.pending || u.status == UploadStatus.failed,
+      (u) =>
+          u.status == UploadStatus.pending || u.status == UploadStatus.failed,
     );
   }
 
@@ -135,7 +136,9 @@ class UploadController extends ChangeNotifier {
     );
 
     return <String>{
-      ..._uploads.where((u) => u.uploadedUrl != null).map((u) => u.uploadedUrl!),
+      ..._uploads
+          .where((u) => u.uploadedUrl != null)
+          .map((u) => u.uploadedUrl!),
       ...urls,
     }.toList();
   }

@@ -32,6 +32,12 @@ class ServerTile extends StatelessWidget {
 
   String get statusText {
     switch (status) {
+      case IrcConnectionStatus.authenticating:
+        return 'Authenticating';
+      case IrcConnectionStatus.reconnecting:
+        return 'Reconnecting';
+      case IrcConnectionStatus.authFailed:
+        return 'Authentication failed';
       case IrcConnectionStatus.connecting:
         return 'Connecting';
       case IrcConnectionStatus.connected:
@@ -48,6 +54,9 @@ class ServerTile extends StatelessWidget {
     switch (status) {
       case IrcConnectionStatus.connected:
         return Icons.cloud_done;
+      case IrcConnectionStatus.authenticating:
+      case IrcConnectionStatus.reconnecting:
+      case IrcConnectionStatus.authFailed:
       case IrcConnectionStatus.connecting:
         return Icons.sync;
       case IrcConnectionStatus.error:
@@ -95,62 +104,61 @@ class ServerTile extends StatelessWidget {
       ),
       child: Card(
         child: ListTile(
-        leading: Icon(statusIcon),
-        title: Text(server.name),
-        subtitle: Text(
-          '${server.host}:${server.port}\n'
-          '$statusText • $profileText • Nick: ${server.nickname}',
-        ),
-        isThreeLine: true,
-        onTap: onTap,
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (unreadCount > 0)
-              AppBadge(label: unreadCount.toString()),
-            SizedBox(
-              width: 40,
-              height: 40,
-              child: PopupMenuButton<String>(
-                onSelected: (value) {
-                  switch (value) {
-                    case 'connect':
-                      onConnect();
-                      break;
-                    case 'edit':
-                      onEdit();
-                      break;
-                    case 'disconnect':
-                      onDisconnect?.call();
-                      break;
-                    case 'delete':
-                      onDelete();
-                      break;
-                  }
-                },
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: 'connect',
-                    child: Text(isConnected ? 'Open' : 'Connect'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'edit',
-                    child: Text('Edit'),
-                  ),
-                  if (isConnected)
-                    const PopupMenuItem(
-                      value: 'disconnect',
-                      child: Text('Disconnect'),
+          leading: Icon(statusIcon),
+          title: Text(server.name),
+          subtitle: Text(
+            '${server.host}:${server.port}\n'
+            '$statusText • $profileText • Nick: ${server.nickname}',
+          ),
+          isThreeLine: true,
+          onTap: onTap,
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (unreadCount > 0) AppBadge(label: unreadCount.toString()),
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: PopupMenuButton<String>(
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'connect':
+                        onConnect();
+                        break;
+                      case 'edit':
+                        onEdit();
+                        break;
+                      case 'disconnect':
+                        onDisconnect?.call();
+                        break;
+                      case 'delete':
+                        onDelete();
+                        break;
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'connect',
+                      child: Text(isConnected ? 'Open' : 'Connect'),
                     ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Delete'),
-                  ),
-                ],
+                    const PopupMenuItem(
+                      value: 'edit',
+                      child: Text('Edit'),
+                    ),
+                    if (isConnected)
+                      const PopupMenuItem(
+                        value: 'disconnect',
+                        child: Text('Disconnect'),
+                      ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Delete'),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
         ),
       ),
     );

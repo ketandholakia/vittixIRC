@@ -44,11 +44,19 @@ class _IrcMobileAppState extends State<IrcMobileApp> {
   void initState() {
     super.initState();
     _settings = widget.initialSettings;
+    _showcase = ShowcaseView.register(onFinish: _markTutorialSeen);
   }
 
   void _updateSettings(AppSettings settings) {
     setState(() => _settings = settings);
     SessionManager.instance.reloadSettingsForAll();
+  }
+
+  late final ShowcaseView _showcase;
+  @override
+  void dispose() {
+    _showcase.unregister();
+    super.dispose();
   }
 
   Future<void> _markTutorialSeen() async {
@@ -58,25 +66,25 @@ class _IrcMobileAppState extends State<IrcMobileApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ShowCaseWidget(
-      enableShowcase: true,
-      onFinish: _markTutorialSeen,
-      builder: (context) => MaterialApp(
-        navigatorKey: AppNavigator.navigatorKey,
-        title: 'VIRC',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.light,
-        ),
-        darkTheme: ThemeData(
-          useMaterial3: true,
-          brightness: Brightness.dark,
-        ),
-        themeMode: _settings.darkMode ? ThemeMode.dark : ThemeMode.light,
-        home: ServerListScreen(
-          onSettingsChanged: _updateSettings,
-        ),
+    return MaterialApp(
+      navigatorKey: AppNavigator.navigatorKey,
+      title: 'VIRC',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        iconButtonTheme: IconButtonThemeData(
+            style: IconButton.styleFrom(minimumSize: const Size(48, 48))),
+        textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(minimumSize: const Size(48, 48))),
+        brightness: Brightness.light,
+      ),
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+      ),
+      themeMode: _settings.darkMode ? ThemeMode.dark : ThemeMode.light,
+      home: ServerListScreen(
+        onSettingsChanged: _updateSettings,
       ),
     );
   }

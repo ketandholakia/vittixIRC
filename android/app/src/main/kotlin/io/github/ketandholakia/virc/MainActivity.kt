@@ -20,6 +20,12 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "vittix_irc/network").setMethodCallHandler { call, result ->
+            if (call.method == "isMetered") {
+                val connectivity = getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                result.success(connectivity.isActiveNetworkMetered)
+            } else result.notImplemented()
+        }
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,

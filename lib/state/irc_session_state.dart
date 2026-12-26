@@ -19,7 +19,6 @@ class IrcSessionState {
   final DateTime? highlightedMessageTime;
   final Map<String, bool> hasMoreHistoryByTarget;
   final Map<String, bool> loadingHistoryByTarget;
-  final Map<String, int> historyOffsetByTarget;
   final Map<String, Map<String, DateTime>> typingByTarget;
 
   const IrcSessionState({
@@ -36,7 +35,6 @@ class IrcSessionState {
     required this.highlightedMessageTime,
     required this.hasMoreHistoryByTarget,
     required this.loadingHistoryByTarget,
-    required this.historyOffsetByTarget,
     this.typingByTarget = const {},
   });
 
@@ -55,7 +53,6 @@ class IrcSessionState {
     bool clearHighlight = false,
     Map<String, bool>? hasMoreHistoryByTarget,
     Map<String, bool>? loadingHistoryByTarget,
-    Map<String, int>? historyOffsetByTarget,
     Map<String, Map<String, DateTime>>? typingByTarget,
   }) {
     return IrcSessionState(
@@ -76,8 +73,6 @@ class IrcSessionState {
           hasMoreHistoryByTarget ?? this.hasMoreHistoryByTarget,
       loadingHistoryByTarget:
           loadingHistoryByTarget ?? this.loadingHistoryByTarget,
-      historyOffsetByTarget:
-          historyOffsetByTarget ?? this.historyOffsetByTarget,
       typingByTarget: typingByTarget ?? this.typingByTarget,
     );
   }

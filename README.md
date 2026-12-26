@@ -1,107 +1,123 @@
-# VIRC — Vittix IRC Chat Client
+# vittixIRC
 
 [![Get it on F-Droid](https://f-droid.org/badge/get-it-on.png)](https://f-droid.org/packages/io.github.ketandholakia.virc/)
 
-A modern, feature-rich, multi-server Internet Relay Chat (IRC) client for mobile (Android/iOS), built with Flutter. 
+A multi-server Flutter IRC client for Android and desktop focused on reliable message delivery, offline continuity, and IRCv3 support.
 
-VIRC is designed to provide a robust mobile chatting experience with a clean "shell and drawer" UI, background lifecycle management, and built-in support for modern IRC features like SASL and Bouncers.
+## Features
 
-## ✨ Features
+- **Messaging Reliability:** Registration-aware connection lifecycle, explicit send states (`sending`, `sent`, `confirmed`, `failed`), failed-message text recovery, UTF-8/grapheme-safe `PRIVMSG`/`NOTICE` splitting, and paced outbound flood control.
+- **IRCv3 & History Continuity:**
+  - CAP negotiation with SASL authentication (SCRAM-SHA-256 or PLAIN), `message-tags`, `echo-message`, `batch` (nested and concurrent playback), `labeled-response`, and `CHATHISTORY`.
+  - IRCv3 `+reply` replies referencing server message IDs, with incoming `+draft/reply` / `reply` tag compatibility and plain-text quote fallback.
+  - SQLite persistence (schema v4) with `msgid` deduplication, deterministic `(time, id)` cursor pagination, bounded in-memory buffer windows, per-buffer drafts and cursor restoration, saved scroll anchors, and read markers.
+- **Discovery & Organization:**
+  - Adaptive phone and tablet multi-pane workspace (`ChatWorkspace`) with bubble and compact IRC row layouts, sender grouping, date separators, and collapsible membership event clusters.
+  - Cross-network **Unified Unread & Mentions Inbox**, local message bookmarks, full SQLite history search with jump-to-message, and per-buffer notification rules (all messages, mentions only, muted, custom highlight keywords, and timed snooze).
+  - Guided server onboarding with actionable connection diagnostics and bounded LRU media previews with metered-network controls.
+- **Connection Security & Background Sessions:** TLS, certificate pinning for self-signed servers, STS policies, secure credential storage, encrypted profile backups, Android foreground keep-alive, and reconnect backoff.
 
-* **Multi-Server Sessions:** Connect to and manage multiple IRC networks (e.g., Libera Chat, OFTC) simultaneously.
-* **Modern UI Architecture:** Seamlessly switch between channels and private messages using a sliding drawer shell interface.
-* **Bouncer & SASL Support:** First-class support for IRC Bouncers (ZNC, soju) and secure authentication via SASL SCRAM-SHA-256 (with PLAIN fallback).
-* **IRCv3 Capabilities:** `server-time` timestamps, `chathistory` gap backfill on join/reconnect, and `typing` indicators.
-* **Secure Connections & Storage:** TLS with trust-on-first-use (TOFU) certificate pinning for self-signed servers, STS policy enforcement, passwords in the device keychain (`flutter_secure_storage`), and AES-encrypted, password-protected profile backups.
-* **Background Keep-Alive:** An Android foreground service keeps your sessions connected while the app is backgrounded.
-* **Smart Reconnects:** Exponential backoff, flap detection for unstable links, and auto-reconnect that halts on authentication failures instead of hammering the server.
-* **Smart Notifications:** Receive local push notifications for private messages and @mentions, complete with deep-linking that routes you straight to the active channel when tapped.
-* **Message Persistence:** Chat history is saved locally (SQLite) so you don't lose context when switching channels or restarting the app.
-* **Intelligent Auto-complete:** Start typing `/` to see command suggestions, or `@` to auto-complete nicknames from the current channel.
+## Architecture
 
-## 🚀 Supported Commands
+- **`lib/core/`** — Socket transport, IRC parser, UTF-8 byte splitter, CAP/SASL protocol handler, and cancellable paced send queue.
+- **`lib/state/`** — `IrcSessionController` delegates to focused [coordinators](lib/state/coordinators/) for incoming protocol dispatch, history and batch playback, outbound delivery and echo confirmation, notification rules, and read state.
+- **`lib/services/`** — SQLite storage (v4), history repository, notification/buffer-state stores, and bounded media preview caches.
+- **`lib/screens/` & `lib/widgets/`** — Responsive shell, channel/DM sidebar, extracted timeline and member/contact views, inbox, search, and guided server setup with scoped rebuild selectors.
+- **`test/` & `integration_test/`** — Unit, widget, migration, and host integration tests using local TCP IRC fixtures and SQLite. The host lifecycle scenarios run through `test/integration_lifecycle_test.dart` as part of `flutter test`.
 
-VIRC supports a wide array of standard IRC slash commands directly from the chat input:
+Loaded message windows default to **300 messages in the active buffer** and **100 in each inactive buffer**. These limits are configurable on `IrcSessionController`; evicted history remains available in SQLite through cursor pagination. Echo tracking and preview caches are bounded separately.
 
-* `/join #channel [key]` - Join a channel
-* `/part [#channel]` - Leave a channel
-* `/msg <nick> <message>` - Send a private message
-* `/query <nick>` - Open a private message tab
-* `/nick <new_nick>` - Change your nickname
-* `/me <action>` - Send an action message
-* `/topic [<new topic>]` - View or change the channel topic
-* `/identify <password>` - Quickly authenticate with NickServ
-* `/whois <nick>` - Fetch user information
-* **Moderation:** `/kick`, `/ban`, `/unban`, `/op`, `/deop`, `/voice`, `/devoice`, `/mode`, `/key`, `/removekey`
+## Prerequisites & Build Setup
 
-## 📁 Project Structure
+- **Flutter SDK:** Use the repository-pinned `.flutter` submodule, which is also used by [Flutter CI](.github/workflows/flutter_ci.yml).
+- **Android:** Install the Android SDK and accept its licenses. Use **JDK 17** for the verified Android build setup. Android Studio's bundled Java 25 is incompatible with the current Gradle/Kotlin toolchain.
+- **Desktop:** Install the native build tools for your target platform; Windows requires Visual Studio's **Desktop development with C++** workload.
 
-The app is built using a decoupled, state-driven architecture ensuring that the UI remains strictly a presentation layer.
+To configure JDK 17 permanently for this project's Gradle builds on Windows, set its actual installation path in `android/gradle.properties`:
 
-```text
-lib/
-├── core/                         # Low-level IRC logic (protocol layer)
-│   ├── irc_socket_service.dart   # Raw TCP/TLS socket management
-│   ├── irc_parser.dart           # Raw string -> Model parsing
-│   └── app_navigator.dart        # Global navigation key
-├── models/                       # Data models (ServerConfig, ChatMessage, etc.)
-├── services/                     # App-level services
-│   ├── server_storage_service.dart
-│   ├── notification_service.dart 
-│   ├── backup_service.dart
-│   └── app_lifecycle_service.dart
-├── screens/                      # UI Screens separated by feature
-│   ├── server/                   # Server list and configuration forms
-│   ├── chat/                     # Chat shell and message view
-│   └── settings/                 # App preferences
-├── widgets/                      # Reusable UI components (ChatBubble, ServerTile)
-├── state/                        # State management 
-│   ├── session_manager.dart      # Global multi-server manager
-│   └── irc_session_controller.dart # Per-server state and event routing
-└── utils/                        # Helpers (Crypto, formatting)
+```properties
+org.gradle.java.home=C:\\Path\\To\\jdk-17
 ```
 
-## 🛠️ Getting Started
+Keep this machine-specific path local. Java properties files require escaped backslashes as shown above, or forward slashes (`C:/Path/To/jdk-17`).
 
-### Prerequisites
+For a process-local override instead, use PowerShell before building:
 
-* Flutter SDK (`>=3.0.0`)
-* Android Studio / Xcode (for emulation/compilation)
+```powershell
+$env:GRADLE_OPTS = '-Dorg.gradle.java.home=C:\Path\To\jdk-17'
+```
 
-### Installation
+If Gradle downloads stall during IPv6 lookup, append `-Djava.net.preferIPv4Stack=true` to the existing `org.gradle.jvmargs` value. For example:
 
-**Android:** install VIRC from F-Droid — <https://f-droid.org/packages/io.github.ketandholakia.virc/>.
+```properties
+org.gradle.jvmargs=-Xmx2048m -Djava.net.preferIPv4Stack=true
+```
 
-**From source:**
+Use a single `org.gradle.jvmargs` entry and merge any other JVM options you need into that line.
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/ketandholakia/vittixIRC.git
-   cd vittixIRC
-   ```
+## Getting Started
 
-2. Fetch the Flutter dependencies:
-   ```bash
-   flutter pub get
-   ```
+**Android:** Install from [F-Droid](https://f-droid.org/packages/io.github.ketandholakia.virc/).
 
-3. Run the app:
-   ```bash
-   flutter run
-   ```
+**From source (Windows PowerShell):**
 
-## 📦 Major Dependencies
+```powershell
+git clone --recurse-submodules https://github.com/ketandholakia/vittixIRC.git
+cd vittixIRC
+$env:Path = "$PWD\.flutter\bin;$env:Path"
+flutter pub get --enforce-lockfile
+flutter devices
+flutter run
+```
 
-* `shared_preferences` - Local simple state and message history persistence.
-* `flutter_secure_storage` - Keychain-backed secure storage for passwords.
-* `flutter_local_notifications` - Native background and foreground notifications.
-* `encrypt` & `crypto` - AES-256-CBC encryption for secure configuration backups.
-* `file_picker` & `share_plus` - OS-level file handling for importing/exporting backups.
+For an existing checkout, fetch the pinned SDK with `git submodule update --init --recursive`. On other platforms, add `.flutter/bin` to your shell's `PATH`.
 
-## 📄 License
+### Android Debug APK
 
-GPL-3.0-or-later — see the [LICENSE](LICENSE) file.
+After configuring JDK 17:
 
----
+```powershell
+cd android
+.\gradlew.bat --stop
+cd ..
+flutter build apk --debug --verbose
+```
 
-*Built with ❤️ using Flutter.*
+The APK is written to `build/app/outputs/flutter-apk/app-debug.apk`. The first build may download Gradle, Maven dependencies, and required Android SDK components.
+
+To run on a connected Android device or a running emulator:
+
+```powershell
+flutter devices
+flutter run -d <android-device-id>
+```
+
+The debug APK has been built and smoke-tested on an Android 16 / API 36 emulator.
+
+## Verification
+
+Run the same checks as CI:
+
+```sh
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+git diff --check
+```
+
+CI runs these checks on pull requests and pushes to `main` / `master`, without an Android build or Gradle downloads. Tests cover registration and SASL, reconnect playback and deduplication, reply/bookmark/search lifecycles, mid-send recovery, bounded buffer eviction and cursor reload, scoped rebuilds, and resource disposal.
+
+## Supported Commands
+
+- `/join #channel [key]`, `/part [#channel]` — Join or leave a channel.
+- `/msg <nick> <message>`, `/query <nick>` — Send or open a private conversation.
+- `/nick <new_nick>`, `/me <action>` — Change nickname or send an action.
+- `/topic [<new topic>]`, `/whois <nick>` — Inspect channel or user information.
+- `/identify <password>` — Authenticate with NickServ.
+- **Moderation:** `/kick`, `/ban`, `/unban`, `/op`, `/deop`, `/voice`, `/devoice`, `/mode`, `/key`, `/removekey`.
+
+See [command help](lib/core/irc_command_help.dart) for supported arguments.
+
+## License
+
+GPL-3.0-or-later — see [LICENSE](LICENSE).

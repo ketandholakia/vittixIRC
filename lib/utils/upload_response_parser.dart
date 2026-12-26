@@ -6,7 +6,8 @@ class UploadResponseParser {
     final body = responseBody.trim();
 
     if (regex.trim().isEmpty) {
-      final urlMatch = RegExp(r'https?://\S+', multiLine: true).firstMatch(body);
+      final urlMatch =
+          RegExp(r'https?://\S+', multiLine: true).firstMatch(body);
       if (urlMatch != null) {
         return urlMatch.group(0)!;
       }

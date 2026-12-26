@@ -149,10 +149,7 @@ class ScramSha256Client {
   /// SASLprep is only approximated here: ASCII usernames pass through and the
   /// two characters with special meaning in SCRAM messages are escaped.
   static String _escapeUsername(String username) {
-    return username
-        .replaceAll('=', '=3D')
-        .replaceAll(',', '=2C')
-        .trim();
+    return username.replaceAll('=', '=3D').replaceAll(',', '=2C').trim();
   }
 
   static String _generateNonce() {

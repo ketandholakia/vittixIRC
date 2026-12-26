@@ -13,6 +13,19 @@ class SessionManager {
 
   final Map<String, IrcSocketService> _sockets = {};
   final Map<String, IrcSessionController> _controllers = {};
+  List<IrcSessionController> get controllers =>
+      List.unmodifiable(_controllers.values);
+  IrcSessionController historySession(ServerConfig server) {
+    final existing = _controllers[server.id];
+    if (existing != null) return existing;
+    final socket = IrcSocketService();
+    final controller = IrcSessionController(server: server, irc: socket);
+    _sockets[server.id] = socket;
+    _controllers[server.id] = controller;
+    controller.addListener(_notifyChanged);
+    _notifyChanged();
+    return controller;
+  }
 
   final _changeController = StreamController<void>.broadcast();
 
@@ -53,17 +66,14 @@ class SessionManager {
     final socket = _sockets[server.id] ?? IrcSocketService();
     _sockets[server.id] = socket;
 
-    await socket.connect(server);
-
-    final controller = _controllers[server.id] ??
-        IrcSessionController(
-          server: server,
-          irc: socket,
-        );
-
-    _controllers[server.id] = controller;
-
-    controller.addListener(_notifyChanged);
+    var controller = _controllers[server.id];
+    if (controller == null) {
+      controller = IrcSessionController(server: server, irc: socket);
+      _controllers[server.id] = controller;
+      controller.addListener(_notifyChanged);
+    }
+    await controller.initialized;
+    await controller.reconnect(updated: server);
     _notifyChanged();
 
     unawaited(KeepAliveService.start());
@@ -75,11 +85,9 @@ class SessionManager {
     final controller = _controllers[serverId];
     final socket = _sockets[serverId];
 
-    await controller?.disconnect();
-    await socket?.disconnect();
-
     controller?.removeListener(_notifyChanged);
     controller?.dispose();
+    await socket?.dispose();
 
     _controllers.remove(serverId);
     _sockets.remove(serverId);

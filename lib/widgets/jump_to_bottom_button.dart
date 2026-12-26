@@ -26,7 +26,7 @@ class _JumpToBottomButtonState extends State<JumpToBottomButton> {
   }
 
   void _scrollListener() {
-    // Show button if scrolled more than 100 pixels away from the bottom 
+    // Show button if scrolled more than 100 pixels away from the bottom
     // (Assuming the ListView is reversed for chat, so offset 0 is the bottom)
     final show = widget.scrollController.offset > 100;
     if (show != _showButton) {
@@ -66,7 +66,8 @@ class _JumpToBottomButtonState extends State<JumpToBottomButton> {
                     label: widget.unreadCount.toString(),
                     backgroundColor: Theme.of(context).colorScheme.error,
                     textColor: Theme.of(context).colorScheme.onError,
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                     fontSize: 10,
                   ),
                 ),

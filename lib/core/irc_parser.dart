@@ -54,7 +54,9 @@ class IrcParser {
     for (var i = 0; i < params.length; i++) {
       if (params[i].startsWith(':')) {
         final rest = params.sublist(i + 1).join(' ');
-        return rest.isEmpty ? params[i].substring(1) : '${params[i].substring(1)} $rest';
+        return rest.isEmpty
+            ? params[i].substring(1)
+            : '${params[i].substring(1)} $rest';
       }
     }
     return null;
@@ -140,7 +142,16 @@ class IrcParser {
     final split = splitLine(line);
     if (split == null || split.$2.toUpperCase() != 'CAP') return null;
 
-    const subcommands = {'LS', 'LIST', 'REQ', 'ACK', 'NAK', 'END', 'NEW', 'DEL'};
+    const subcommands = {
+      'LS',
+      'LIST',
+      'REQ',
+      'ACK',
+      'NAK',
+      'END',
+      'NEW',
+      'DEL'
+    };
 
     for (var i = 0; i < split.$3.length; i++) {
       final param = split.$3[i];
@@ -217,15 +228,19 @@ class IrcParser {
 
     if (trailing.startsWith('\u0001ACTION ') && trailing.endsWith('\u0001')) {
       messageType = ChatMessageType.action;
-      messageText = trailing
-          .replaceFirst('\u0001ACTION ', '')
-          .replaceFirst('\u0001', '');
+      messageText =
+          trailing.replaceFirst('\u0001ACTION ', '').replaceFirst('\u0001', '');
     }
 
     return ChatMessage(
       sender: sender,
       target: target,
       text: messageText,
+      serverMsgId: tagValueFromLine(line, 'msgid'),
+      account: tagValueFromLine(line, 'account'),
+      replyTo: tagValueFromLine(line, '+reply') ??
+          tagValueFromLine(line, '+draft/reply') ??
+          tagValueFromLine(line, 'reply'),
       time: timeFromTags(line) ?? DateTime.now(),
       isMe: sender.toLowerCase() == myNick.toLowerCase(),
       type: messageType,

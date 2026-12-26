@@ -23,6 +23,13 @@ class ServerConfig {
   final String? bouncerNetwork;
   final bool useSasl;
   final String? password;
+  final String? serverPassword,
+      nickServPassword,
+      clientCertificatePath,
+      clientPrivateKeyPath,
+      clientKeyPassword;
+  final String saslMechanism;
+  final List<String> autoCommands;
   final String defaultChannel;
 
   const ServerConfig({
@@ -39,6 +46,13 @@ class ServerConfig {
     this.bouncerNetwork,
     this.useSasl = false,
     this.password,
+    this.serverPassword,
+    this.nickServPassword,
+    this.clientCertificatePath,
+    this.clientPrivateKeyPath,
+    this.clientKeyPassword,
+    this.saslMechanism = 'auto',
+    this.autoCommands = const [],
     required this.defaultChannel,
   });
 
@@ -56,6 +70,13 @@ class ServerConfig {
     String? bouncerNetwork,
     bool? useSasl,
     String? password,
+    String? serverPassword,
+    String? nickServPassword,
+    String? clientCertificatePath,
+    String? clientPrivateKeyPath,
+    String? clientKeyPassword,
+    String? saslMechanism,
+    List<String>? autoCommands,
     String? defaultChannel,
   }) {
     return ServerConfig(
@@ -72,6 +93,14 @@ class ServerConfig {
       bouncerNetwork: bouncerNetwork ?? this.bouncerNetwork,
       useSasl: useSasl ?? this.useSasl,
       password: password ?? this.password,
+      serverPassword: serverPassword ?? this.serverPassword,
+      nickServPassword: nickServPassword ?? this.nickServPassword,
+      clientCertificatePath:
+          clientCertificatePath ?? this.clientCertificatePath,
+      clientPrivateKeyPath: clientPrivateKeyPath ?? this.clientPrivateKeyPath,
+      clientKeyPassword: clientKeyPassword ?? this.clientKeyPassword,
+      saslMechanism: saslMechanism ?? this.saslMechanism,
+      autoCommands: autoCommands ?? this.autoCommands,
       defaultChannel: defaultChannel ?? this.defaultChannel,
     );
   }
@@ -90,6 +119,9 @@ class ServerConfig {
       'bouncerType': bouncerType?.name,
       'bouncerNetwork': bouncerNetwork,
       'useSasl': useSasl,
+      'saslMechanism': saslMechanism,
+      'clientCertificatePath': clientCertificatePath,
+      'clientPrivateKeyPath': clientPrivateKeyPath,
       'defaultChannel': defaultChannel,
     };
   }
@@ -116,6 +148,9 @@ class ServerConfig {
             ),
       bouncerNetwork: json['bouncerNetwork'] as String?,
       useSasl: json['useSasl'] as bool? ?? false,
+      saslMechanism: json['saslMechanism'] as String? ?? 'auto',
+      clientCertificatePath: json['clientCertificatePath'] as String?,
+      clientPrivateKeyPath: json['clientPrivateKeyPath'] as String?,
       password: json['password'] as String?,
       defaultChannel: json['defaultChannel'] as String,
     );
@@ -128,10 +163,13 @@ class ServerConfig {
     if (network == null || network.isEmpty) return username;
 
     switch (bouncerType) {
-      case IrcBouncerType.znc: return '$username/$network';
-      case IrcBouncerType.soju: return '$username/$network';
+      case IrcBouncerType.znc:
+        return '$username/$network';
+      case IrcBouncerType.soju:
+        return '$username/$network';
       case IrcBouncerType.other:
-      case null: return username;
+      case null:
+        return username;
     }
   }
 }

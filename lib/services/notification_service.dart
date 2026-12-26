@@ -8,8 +8,7 @@ class NotificationService {
 
   // Stream to broadcast notification responses (taps and inline replies)
   final _notificationResponseController = StreamController<String>.broadcast();
-  Stream<String> get notificationTaps =>
-      _notificationResponseController.stream;
+  Stream<String> get notificationTaps => _notificationResponseController.stream;
   String? _launchPayload;
 
   final FlutterLocalNotificationsPlugin _flutterLocalNotificationsPlugin =
@@ -18,8 +17,9 @@ class NotificationService {
   Future<void> init() async {
     const AndroidInitializationSettings initializationSettingsAndroid =
         AndroidInitializationSettings('@mipmap/ic_launcher');
-    
-    const InitializationSettings initializationSettings = InitializationSettings(
+
+    const InitializationSettings initializationSettings =
+        InitializationSettings(
       android: initializationSettingsAndroid,
     );
 
@@ -57,7 +57,8 @@ class NotificationService {
     );
 
     // 2. Define standard notification details
-    const AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
+    const AndroidNotificationDetails androidPlatformChannelSpecifics =
+        AndroidNotificationDetails(
       'vittix_mentions',
       'Mentions & DMs',
       channelDescription: 'Notifications for mentions and private messages',

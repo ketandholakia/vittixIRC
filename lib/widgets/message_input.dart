@@ -1,4 +1,6 @@
 import 'dart:io';
+import '../models/send_result.dart';
+import '../services/buffer_state_store.dart';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +15,11 @@ class MessageInput extends StatefulWidget {
   final String hintText;
   final List<String> commandSuggestions;
   final List<String> nickSuggestions;
-  final ValueChanged<String> onSend;
+  final Future<SendResult> Function(String) onSend;
+  final String? pausedReason;
+  final BufferStateStore? draftStore;
+  final String? serverId;
+  final String? target;
   final ValueChanged<String>? onTextChanged;
   final VoidCallback? onOpenUploadQueue;
   final VoidCallback? onHistoryPrevious;
@@ -26,6 +32,10 @@ class MessageInput extends StatefulWidget {
     required this.commandSuggestions,
     required this.nickSuggestions,
     required this.onSend,
+    this.pausedReason,
+    this.draftStore,
+    this.serverId,
+    this.target,
     this.onTextChanged,
     this.onOpenUploadQueue,
     this.onHistoryPrevious,
@@ -46,6 +56,34 @@ class MessageInputState extends State<MessageInput> {
   int _historyIndex = -1;
   List<String> _completions = const [];
   int _completionIndex = 0;
+  bool _sending = false;
+  String? _sendError;
+  bool _restoringDraft = false;
+  int _draftRevision = 0;
+  Future<void> _restoreDraft() async {
+    final revision = _draftRevision;
+    final store = widget.draftStore;
+    if (store == null || widget.serverId == null || widget.target == null) {
+      return;
+    }
+    final server = widget.serverId!;
+    final target = widget.target!;
+    final saved = await store.load(server, target);
+    if (!mounted ||
+        revision != _draftRevision ||
+        widget.serverId != server ||
+        widget.target != target) {
+      return;
+    }
+    _restoringDraft = true;
+    _controller.value = TextEditingValue(
+        text: saved.draft,
+        selection: TextSelection(
+            baseOffset: saved.selection.baseOffset.clamp(0, saved.draft.length),
+            extentOffset:
+                saved.selection.extentOffset.clamp(0, saved.draft.length)));
+    _restoringDraft = false;
+  }
 
   @override
   void initState() {
@@ -53,9 +91,37 @@ class MessageInputState extends State<MessageInput> {
     widget.uploadController.addListener(_onUploadChanged);
     _controller.addListener(_updateCompletions);
     _controller.addListener(_notifyTextChanged);
+    _restoreDraft();
+  }
+
+  @override
+  void didUpdateWidget(covariant MessageInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.serverId != widget.serverId ||
+        oldWidget.target != widget.target) {
+      _draftRevision++;
+      _restoringDraft = true;
+      _controller.clear();
+      _restoringDraft = false;
+      _restoreDraft();
+    }
   }
 
   void _notifyTextChanged() {
+    if (!_restoringDraft) {
+      _draftRevision++;
+      final store = widget.draftStore;
+      final server = widget.serverId;
+      final target = widget.target;
+      final value = _controller.value;
+      if (store != null && server != null && target != null) {
+        store
+            .saveDraft(server, target, value.text, value.selection)
+            .catchError((Object error) {
+          debugPrint('Unable to save draft');
+        });
+      }
+    }
     widget.onTextChanged?.call(_controller.text);
   }
 
@@ -64,9 +130,13 @@ class MessageInputState extends State<MessageInput> {
   }
 
   void _updateCompletions() {
-    final completions = _buildCompletions(_controller.text, _controller.selection);
+    final completions =
+        _buildCompletions(_controller.text, _controller.selection);
     if (_completions.length == completions.length &&
-        _completions.asMap().entries.every((entry) => entry.value == completions[entry.key])) {
+        _completions
+            .asMap()
+            .entries
+            .every((entry) => entry.value == completions[entry.key])) {
       return;
     }
     setState(() {
@@ -124,7 +194,7 @@ class MessageInputState extends State<MessageInput> {
     final tokenPrefix = prefix.substring(0, tokenStart);
     final nextText = '$tokenPrefix$completion $suffix';
 
-      _controller.value = TextEditingValue(
+    _controller.value = TextEditingValue(
       text: nextText,
       selection: TextSelection.collapsed(
         offset: '$tokenPrefix$completion '.length,
@@ -132,7 +202,8 @@ class MessageInputState extends State<MessageInput> {
     );
   }
 
-  void _send() {
+  Future<void> _send() async {
+    if (_sending || widget.pausedReason != null) return;
     if (widget.uploadController.hasPendingUploads ||
         widget.uploadController.isUploading) {
       if (!mounted) return;
@@ -146,10 +217,40 @@ class MessageInputState extends State<MessageInput> {
 
     final text = _controller.text.trim();
     if (text.isEmpty) return;
-    _pushHistory(text);
-    widget.onSend(text);
-    _controller.clear();
-    widget.uploadController.clearUploaded();
+    final original = _controller.text;
+    final store = widget.draftStore;
+    final server = widget.serverId;
+    final target = widget.target;
+    setState(() {
+      _sending = true;
+      _sendError = null;
+    });
+    try {
+      final result = await widget.onSend(text);
+      if (store != null && server != null && target != null) {
+        await store.replaceDraftIfMatches(server, target, original,
+            result.isSent ? '' : (result.unsentText ?? original));
+      }
+      if (!mounted) return;
+      if (result.isSent) {
+        _pushHistory(text);
+        if (_controller.text == original) _controller.clear();
+        widget.uploadController.clearUploaded();
+      } else {
+        _sendError = result.reason ?? 'Message not sent. Retry when connected.';
+        if (_controller.text == original && result.unsentText != null) {
+          _controller.text = result.unsentText!;
+        }
+      }
+    } catch (_) {
+      if (mounted) _sendError = 'Unable to send. Your text has been kept.';
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+        });
+      }
+    }
   }
 
   void _pushHistory(String text) {
@@ -168,7 +269,8 @@ class MessageInputState extends State<MessageInput> {
       _historyIndex--;
     }
     _controller.text = _history[_historyIndex];
-    _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+    _controller.selection =
+        TextSelection.collapsed(offset: _controller.text.length);
   }
 
   void nextHistory() {
@@ -181,7 +283,8 @@ class MessageInputState extends State<MessageInput> {
       _controller.clear();
       return;
     }
-    _controller.selection = TextSelection.collapsed(offset: _controller.text.length);
+    _controller.selection =
+        TextSelection.collapsed(offset: _controller.text.length);
   }
 
   void insertSharedText(String text) {
@@ -203,10 +306,8 @@ class MessageInputState extends State<MessageInput> {
 
     if (result == null) return;
 
-    final files = result.paths
-        .whereType<String>()
-        .map((path) => File(path))
-        .toList();
+    final files =
+        result.paths.whereType<String>().map((path) => File(path)).toList();
 
     widget.uploadController.addFiles(files);
   }
@@ -307,7 +408,8 @@ class MessageInputState extends State<MessageInput> {
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (_, index) {
                     final upload = uploads[index];
-                    final isImage = upload.mimeType?.startsWith('image/') == true;
+                    final isImage =
+                        upload.mimeType?.startsWith('image/') == true;
 
                     return Stack(
                       children: [
@@ -317,7 +419,8 @@ class MessageInputState extends State<MessageInput> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: Theme.of(context).colorScheme.outlineVariant,
+                              color:
+                                  Theme.of(context).colorScheme.outlineVariant,
                             ),
                           ),
                           clipBehavior: Clip.antiAlias,
@@ -409,7 +512,8 @@ class MessageInputState extends State<MessageInput> {
                             bottom: 4,
                             child: CircleAvatar(
                               radius: 12,
-                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              backgroundColor:
+                                  Theme.of(context).colorScheme.primary,
                               child: const Icon(
                                 Icons.check,
                                 size: 16,
@@ -503,21 +607,28 @@ class MessageInputState extends State<MessageInput> {
                       Focus(
                         focusNode: _focusNode,
                         onKeyEvent: (node, event) {
-                          if (event is! KeyDownEvent) return KeyEventResult.ignored;
+                          if (event is! KeyDownEvent) {
+                            return KeyEventResult.ignored;
+                          }
                           if (event.logicalKey == LogicalKeyboardKey.tab) {
-                            if (_completions.isEmpty) return KeyEventResult.ignored;
+                            if (_completions.isEmpty) {
+                              return KeyEventResult.ignored;
+                            }
                             _applyCompletion();
                             return KeyEventResult.handled;
                           }
-                          if (event.logicalKey == LogicalKeyboardKey.audioVolumeUp) {
+                          if (event.logicalKey ==
+                              LogicalKeyboardKey.audioVolumeUp) {
                             widget.onHistoryPrevious?.call();
                             return KeyEventResult.handled;
                           }
-                          if (event.logicalKey == LogicalKeyboardKey.audioVolumeDown) {
+                          if (event.logicalKey ==
+                              LogicalKeyboardKey.audioVolumeDown) {
                             widget.onHistoryNext?.call();
                             return KeyEventResult.handled;
                           }
-                          if (event.logicalKey == LogicalKeyboardKey.arrowDown &&
+                          if (event.logicalKey ==
+                                  LogicalKeyboardKey.arrowDown &&
                               _completions.isNotEmpty) {
                             setState(() {
                               _completionIndex =
@@ -542,6 +653,9 @@ class MessageInputState extends State<MessageInput> {
                           controller: _controller,
                           decoration: InputDecoration(
                             hintText: widget.hintText,
+                            helperText: widget.pausedReason ??
+                                (_sending ? 'Sending…' : _sendError),
+                            helperMaxLines: 3,
                           ),
                           textInputAction: TextInputAction.send,
                           onSubmitted: (_) => _send(),
@@ -557,6 +671,7 @@ class MessageInputState extends State<MessageInput> {
                             ? null
                             : _uploadAttachments,
                         style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
                           shape: const CircleBorder(),
                           padding: const EdgeInsets.all(14),
                         ),
@@ -571,12 +686,16 @@ class MessageInputState extends State<MessageInput> {
                             : const Icon(Icons.cloud_upload),
                       )
                     : FilledButton(
-                        onPressed: _send,
+                        onPressed: _sending || widget.pausedReason != null
+                            ? null
+                            : _send,
                         style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
                           shape: const CircleBorder(),
                           padding: const EdgeInsets.all(14),
                         ),
-                        child: const Icon(Icons.send),
+                        child: const Icon(Icons.send,
+                            semanticLabel: 'Send message'),
                       ),
               ],
             ),

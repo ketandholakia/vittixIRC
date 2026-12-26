@@ -136,8 +136,10 @@ class _UploadQueueScreenState extends State<UploadQueueScreen> {
                           upload.status == UploadStatus.cancelled)
                         SlidableAction(
                           onPressed: (_) => _retry(upload),
-                          backgroundColor: Theme.of(context).colorScheme.primary,
-                          foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                          backgroundColor:
+                              Theme.of(context).colorScheme.primary,
+                          foregroundColor:
+                              Theme.of(context).colorScheme.onPrimary,
                           icon: Icons.refresh,
                           label: 'Retry',
                         ),

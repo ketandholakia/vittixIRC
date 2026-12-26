@@ -3,26 +3,30 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:vittix_irc/models/chat_message.dart';
-import 'package:vittix_irc/services/url_preview_service.dart';
+import 'media_preview.dart';
 import 'package:vittix_irc/utils/nick_color_helper.dart';
 import 'package:vittix_irc/utils/url_helper.dart';
 
 class ChatBubble extends StatefulWidget {
   final ChatMessage message;
+  final bool showSender;
   final bool highlighted;
   final bool showTimestamp;
   final bool showMediaPreviews;
   final VoidCallback? onLongPress;
   final ValueChanged<String>? onSenderTap;
+  final VoidCallback? onRestoreFailed;
 
   const ChatBubble({
     super.key,
     required this.message,
+    this.showSender = true,
     this.highlighted = false,
     this.showTimestamp = true,
     this.showMediaPreviews = true,
     this.onLongPress,
     this.onSenderTap,
+    this.onRestoreFailed,
   });
 
   @override
@@ -41,8 +45,9 @@ class _ChatBubbleState extends State<ChatBubble> {
   }
 
   String _formatTime(DateTime time) {
-    final h = time.hour.toString().padLeft(2, '0');
-    final m = time.minute.toString().padLeft(2, '0');
+    final local = time.toLocal();
+    final h = local.hour.toString().padLeft(2, '0');
+    final m = local.minute.toString().padLeft(2, '0');
     return '$h:$m';
   }
 
@@ -63,14 +68,6 @@ class _ChatBubbleState extends State<ChatBubble> {
     final uri = Uri.tryParse(UrlHelper.normalizeUrl(url));
     if (uri == null) return;
     await launchUrl(uri, mode: LaunchMode.externalApplication);
-  }
-
-  Future<bool> _isImageUrl(String url) async {
-    final normalized = UrlHelper.normalizeUrl(url);
-    final preview = await UrlPreviewService.fetchPreview(normalized);
-    final contentType = preview?.contentType ??
-        await UrlPreviewService.fetchContentType(normalized);
-    return contentType?.toLowerCase().startsWith('image/') ?? false;
   }
 
   List<InlineSpan> _buildLinkifiedSpans({
@@ -108,77 +105,10 @@ class _ChatBubbleState extends State<ChatBubble> {
     return spans;
   }
 
-  Widget _buildImagePreview(BuildContext context, String url) {
-    if (!widget.showMediaPreviews) return const SizedBox.shrink();
-
-    final scheme = Theme.of(context).colorScheme;
-
-    return FutureBuilder<bool>(
-      future: _isImageUrl(url),
-      builder: (context, snapshot) {
-        if (snapshot.data != true) return const SizedBox.shrink();
-
-        return Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: GestureDetector(
-              onTap: () => _openUrl(url),
-              child: Stack(
-                alignment: Alignment.bottomLeft,
-                children: [
-                  AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Image.network(
-                      UrlHelper.normalizeUrl(url),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: scheme.surfaceContainerHighest,
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.broken_image_outlined),
-                      ),
-                      loadingBuilder: (_, child, progress) {
-                        if (progress == null) return child;
-                        return Container(
-                          color: scheme.surfaceContainerHighest,
-                          alignment: Alignment.center,
-                          child:
-                              const CircularProgressIndicator(strokeWidth: 2),
-                        );
-                      },
-                    ),
-                  ),
-                  Container(
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.45),
-                        ],
-                      ),
-                    ),
-                    child: const Text(
-                      'Tap to open',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Widget _buildImagePreview(BuildContext context, String url) => MediaPreview(
+      key: ValueKey(url),
+      url: UrlHelper.normalizeUrl(url),
+      autoLoad: widget.showMediaPreviews);
 
   @override
   Widget build(BuildContext context) {
@@ -262,7 +192,7 @@ class _ChatBubbleState extends State<ChatBubble> {
                 : const Color(0xFFB3D6BD);
     final senderColor = isMe ? colorScheme.primary : accent;
     final messageColor = colorScheme.onSurface.withValues(alpha: 0.92);
-    final timestampColor = colorScheme.onSurfaceVariant.withValues(alpha: 0.72);
+    final timestampColor = colorScheme.onSurfaceVariant;
     final text = isAction
         ? '* ${widget.message.sender} ${widget.message.text}'
         : widget.message.text;
@@ -299,66 +229,67 @@ class _ChatBubbleState extends State<ChatBubble> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 18,
-                          height: 18,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.18),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            sender.isEmpty ? '?' : sender[0].toUpperCase(),
-                            style: TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              color: accent,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: GestureDetector(
-                            onTap: () =>
-                                widget.onSenderTap?.call(widget.message.sender),
-                            child: Text(
-                              sender,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: senderColor,
-                                letterSpacing: 0.05,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (isMe)
+                    if (widget.showSender)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                           Container(
-                            margin: const EdgeInsets.only(left: 5),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
-                            ),
+                            width: 18,
+                            height: 18,
+                            alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: colorScheme.primary,
-                              borderRadius: BorderRadius.circular(999),
+                              color: accent.withValues(alpha: 0.18),
+                              shape: BoxShape.circle,
                             ),
                             child: Text(
-                              'YOU',
+                              sender.isEmpty ? '?' : sender[0].toUpperCase(),
                               style: TextStyle(
-                                fontSize: 8,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w800,
-                                color: colorScheme.onPrimary,
-                                letterSpacing: 0.3,
+                                color: accent,
                               ),
                             ),
                           ),
-                      ],
-                    ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: GestureDetector(
+                              onTap: () => widget.onSenderTap
+                                  ?.call(widget.message.sender),
+                              child: Text(
+                                sender,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: senderColor,
+                                  letterSpacing: 0.05,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (isMe)
+                            Container(
+                              margin: const EdgeInsets.only(left: 5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                'YOU',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: colorScheme.onPrimary,
+                                  letterSpacing: 0.3,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     const SizedBox(height: 3),
                     Text.rich(
                       TextSpan(
@@ -387,6 +318,35 @@ class _ChatBubbleState extends State<ChatBubble> {
                       ),
                     ),
                     for (final url in urls) _buildImagePreview(context, url),
+                    if (isMe &&
+                        widget.message.delivery == MessageDelivery.failed &&
+                        widget.onRestoreFailed != null)
+                      TextButton(
+                          style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 48)),
+                          onPressed: widget.onRestoreFailed,
+                          child: const Text('Restore text to retry')),
+                    if (isMe)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          widget.message.delivery == MessageDelivery.failed
+                              ? 'Not sent — ${widget.message.failureReason ?? 'retry from composer'}'
+                              : widget.message.delivery ==
+                                      MessageDelivery.sending
+                                  ? 'Sending…'
+                                  : widget.message.delivery ==
+                                          MessageDelivery.confirmed
+                                      ? 'Server confirmed'
+                                      : 'Sent to connection',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: widget.message.delivery ==
+                                      MessageDelivery.failed
+                                  ? colorScheme.error
+                                  : timestampColor),
+                        ),
+                      ),
                     if (widget.showTimestamp) ...[
                       const SizedBox(height: 2),
                       Align(
@@ -394,7 +354,7 @@ class _ChatBubbleState extends State<ChatBubble> {
                         child: Text(
                           _formatTime(widget.message.time),
                           style: TextStyle(
-                            fontSize: 8.5,
+                            fontSize: 12,
                             color: timestampColor,
                             fontWeight: FontWeight.w600,
                           ),

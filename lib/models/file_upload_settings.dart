@@ -84,8 +84,7 @@ class FileUploadSettings {
       authType: authType ?? this.authType,
       username: username ?? this.username,
       password: password ?? this.password,
-      rememberUploadsHours:
-          rememberUploadsHours ?? this.rememberUploadsHours,
+      rememberUploadsHours: rememberUploadsHours ?? this.rememberUploadsHours,
       maxFileSizeMb: maxFileSizeMb ?? this.maxFileSizeMb,
     );
   }

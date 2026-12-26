@@ -24,6 +24,7 @@ class ChannelStorageService {
         unreadCount: json['unreadCount'] as int? ?? 0,
         isPrivate: json['isPrivate'] as bool? ?? false,
         pinned: json['pinned'] as bool? ?? false,
+        lastActivity: DateTime.tryParse(json['lastActivity'] as String? ?? ''),
         modes: json['modes'] as String? ?? '',
       );
     }).toList();
@@ -35,18 +36,16 @@ class ChannelStorageService {
   }) async {
     final prefs = await SharedPreferences.getInstance();
 
-    final cleanChannels = channels
-        .where((c) => !c.isPrivate)
-        .map((c) {
-          return {
-            'name': c.name,
-            'unreadCount': 0,
-            'isPrivate': false,
-            'pinned': c.pinned,
-            'modes': c.modes,
-          };
-        })
-        .toList();
+    final cleanChannels = channels.map((c) {
+      return {
+        'name': c.name,
+        'unreadCount': 0,
+        'isPrivate': c.isPrivate,
+        'lastActivity': c.lastActivity?.toUtc().toIso8601String(),
+        'pinned': c.pinned,
+        'modes': c.modes,
+      };
+    }).toList();
 
     await prefs.setString(
       _key(serverId),

@@ -48,15 +48,17 @@ class FileUploadService {
         request.headers.set(HttpHeaders.authorizationHeader, 'Basic $token');
       }
 
-      final boundary = '----irc-mobile-${DateTime.now().microsecondsSinceEpoch}';
+      final boundary =
+          '----irc-mobile-${DateTime.now().microsecondsSinceEpoch}';
       request.headers.set(
         HttpHeaders.contentTypeHeader,
         'multipart/form-data; boundary=$boundary',
       );
 
       final fields = _parseFields(settings.additionalFields);
-      final fileField =
-          settings.fileField.trim().isEmpty ? 'file' : settings.fileField.trim();
+      final fileField = settings.fileField.trim().isEmpty
+          ? 'file'
+          : settings.fileField.trim();
 
       final fileName = p.basename(file.path);
       final mimeType = lookupMimeType(file.path) ?? 'application/octet-stream';

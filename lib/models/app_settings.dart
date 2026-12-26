@@ -1,3 +1,5 @@
+enum BufferOrder { alphabetical, manual, recent }
+
 enum MessageHistoryRetention {
   sevenDays,
   thirtyDays,
@@ -10,6 +12,12 @@ class AppSettings {
   static const double maxChatFontSize = 26;
   static const double defaultChatFontSize = 16;
 
+  final List<String> globalHighlightKeywords;
+  final int previewMaxBytes;
+  final int previewCacheBytes;
+  final bool previewsOnMetered;
+  final bool compactMessages;
+  final BufferOrder bufferOrder;
   final bool darkMode;
   final bool showTimestamps;
   final bool showMediaPreviews;
@@ -25,6 +33,12 @@ class AppSettings {
   final MessageHistoryRetention historyRetention;
 
   const AppSettings({
+    this.globalHighlightKeywords = const [],
+    this.previewMaxBytes = 2 * 1024 * 1024,
+    this.previewCacheBytes = 32 * 1024 * 1024,
+    this.previewsOnMetered = false,
+    this.compactMessages = false,
+    this.bufferOrder = BufferOrder.recent,
     this.darkMode = false,
     this.showTimestamps = true,
     this.showMediaPreviews = true,
@@ -41,6 +55,12 @@ class AppSettings {
   });
 
   AppSettings copyWith({
+    List<String>? globalHighlightKeywords,
+    int? previewMaxBytes,
+    int? previewCacheBytes,
+    bool? previewsOnMetered,
+    bool? compactMessages,
+    BufferOrder? bufferOrder,
     bool? darkMode,
     bool? showTimestamps,
     bool? showMediaPreviews,
@@ -56,6 +76,18 @@ class AppSettings {
     MessageHistoryRetention? historyRetention,
   }) {
     return AppSettings(
+      globalHighlightKeywords:
+          globalHighlightKeywords ?? this.globalHighlightKeywords,
+      previewMaxBytes: previewMaxBytes ?? this.previewMaxBytes,
+      previewCacheBytes: previewCacheBytes ?? this.previewCacheBytes,
+      previewsOnMetered: previewsOnMetered ?? this.previewsOnMetered,
+      compactMessages: compactMessages ?? this.compactMessages,
+      bufferOrder: bufferOrder ??
+          (hotBuffersMoveToTop == null
+              ? this.bufferOrder
+              : hotBuffersMoveToTop
+                  ? BufferOrder.recent
+                  : BufferOrder.manual),
       darkMode: darkMode ?? this.darkMode,
       showTimestamps: showTimestamps ?? this.showTimestamps,
       showMediaPreviews: showMediaPreviews ?? this.showMediaPreviews,
@@ -77,6 +109,12 @@ class AppSettings {
 
   Map<String, dynamic> toJson() {
     return {
+      'globalHighlightKeywords': globalHighlightKeywords,
+      'previewMaxBytes': previewMaxBytes,
+      'previewCacheBytes': previewCacheBytes,
+      'previewsOnMetered': previewsOnMetered,
+      'compactMessages': compactMessages,
+      'bufferOrder': bufferOrder.name,
       'darkMode': darkMode,
       'showTimestamps': showTimestamps,
       'showMediaPreviews': showMediaPreviews,
@@ -95,6 +133,17 @@ class AppSettings {
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
     return AppSettings(
+      globalHighlightKeywords:
+          (json['globalHighlightKeywords'] as List? ?? []).cast<String>(),
+      previewMaxBytes: json['previewMaxBytes'] as int? ?? 2 * 1024 * 1024,
+      previewCacheBytes: json['previewCacheBytes'] as int? ?? 32 * 1024 * 1024,
+      previewsOnMetered: json['previewsOnMetered'] as bool? ?? false,
+      compactMessages: json['compactMessages'] as bool? ?? false,
+      bufferOrder: BufferOrder.values.firstWhere(
+          (o) => o.name == json['bufferOrder'],
+          orElse: () => json['hotBuffersMoveToTop'] == false
+              ? BufferOrder.manual
+              : BufferOrder.recent),
       darkMode: json['darkMode'] as bool? ?? false,
       showTimestamps: json['showTimestamps'] as bool? ?? true,
       showMediaPreviews: json['showMediaPreviews'] as bool? ?? true,

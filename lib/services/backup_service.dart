@@ -110,14 +110,15 @@ class BackupService {
   }) async {
     await _settingsService.saveSettings(backup.settings);
 
-    final existing = replaceExisting ? [] : await _serverStorage.getServers();
-    final mergedById = {
+    final existing =
+        replaceExisting ? <ServerConfig>[] : await _serverStorage.getServers();
+    final mergedById = <String, ServerConfig>{
       for (final server in existing) server.id: server,
       for (final server in backup.servers) server.id: server,
     };
 
     await _serverStorage.saveServers(
-      mergedById.values.toList().cast<ServerConfig>(),
+      mergedById.values.toList(),
     );
   }
 }

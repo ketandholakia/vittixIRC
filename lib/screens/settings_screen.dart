@@ -1,3 +1,4 @@
+import 'settings/preview_settings_screen.dart';
 import 'package:flutter/material.dart';
 
 import 'package:vittix_irc/models/app_backup.dart';
@@ -324,6 +325,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               children: [
+                ListTile(
+                    leading: const Icon(Icons.image_outlined),
+                    title: const Text('Previews & global highlights'),
+                    onTap: () async {
+                      await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const PreviewSettingsScreen()));
+                      await _load();
+                      widget.onSettingsChanged?.call(_settings);
+                      await SessionManager.instance.reloadSettingsForAll();
+                    }),
+                SwitchListTile(
+                    title: const Text('Compact IRC rows'),
+                    subtitle: const Text(
+                        'Use a dense text timeline instead of bubbles'),
+                    value: _settings.compactMessages,
+                    onChanged: (value) =>
+                        _update(_settings.copyWith(compactMessages: value))),
                 SwitchListTile(
                   title: const Text('Dark Mode'),
                   subtitle: const Text('Use dark theme'),
@@ -343,7 +363,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 SwitchListTile(
                   title: const Text('Show Media Previews'),
-                  subtitle: const Text('Display image and link previews in chat'),
+                  subtitle:
+                      const Text('Display image and link previews in chat'),
                   value: _settings.showMediaPreviews,
                   onChanged: (value) {
                     _update(_settings.copyWith(showMediaPreviews: value));

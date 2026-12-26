@@ -185,7 +185,7 @@ class ChannelTile extends StatelessWidget {
                 tooltip: 'Move up',
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(Icons.keyboard_arrow_up, size: 22),
                 onPressed: onMoveUp,
               ),
@@ -194,7 +194,7 @@ class ChannelTile extends StatelessWidget {
                 tooltip: 'Move down',
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(Icons.keyboard_arrow_down, size: 22),
                 onPressed: onMoveDown,
               ),
@@ -204,7 +204,7 @@ class ChannelTile extends StatelessWidget {
                     channel.isPrivate ? 'Close conversation' : 'Leave room',
                 visualDensity: VisualDensity.compact,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: onClose,
               ),
@@ -214,6 +214,7 @@ class ChannelTile extends StatelessWidget {
       ),
     );
 
+    if (MediaQuery.disableAnimationsOf(context)) return tile;
     return tile.animate().fadeIn(duration: 180.ms).slideX(
           begin: 0.03,
           end: 0,

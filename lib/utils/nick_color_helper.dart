@@ -14,7 +14,8 @@ class NickColorHelper {
 
   static Color forNick(BuildContext context, String nick) {
     final key = nick.trim().toLowerCase();
-    final index = key.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % _palette.length;
+    final index =
+        key.codeUnits.fold<int>(0, (sum, unit) => sum + unit) % _palette.length;
     final base = _palette[index];
     final brightness = Theme.of(context).brightness;
     return brightness == Brightness.dark

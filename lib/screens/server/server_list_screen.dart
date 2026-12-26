@@ -173,7 +173,7 @@ class _ServerListScreenState extends State<ServerListScreen> {
       _addServerShowcaseKey,
     ];
 
-    ShowCaseWidget.of(context).startShowCase(keys);
+    ShowcaseView.get().startShowCase(keys);
   }
 
   List<ServerConfig> _sortedServers() {

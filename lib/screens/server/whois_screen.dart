@@ -75,7 +75,8 @@ class _WhoisScreenState extends State<WhoisScreen> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: info.channels.map((c) => Chip(label: Text(c))).toList(),
+                    children:
+                        info.channels.map((c) => Chip(label: Text(c))).toList(),
                   ),
                   const SizedBox(height: 16),
                 ],

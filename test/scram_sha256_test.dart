@@ -5,8 +5,7 @@ import 'package:vittix_irc/core/scram_sha256.dart';
 void main() {
   // Test vectors from RFC 7677, section 3 ("SCRAM-SHA-256 Example").
   // username 'user', password 'pencil'.
-  const serverFirst =
-      'r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF\$k0,'
+  const serverFirst = 'r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF\$k0,'
       's=W22ZaJ0SNY7soEsUEjb6gQ==,i=4096';
   const expectedClientFinal =
       'c=biws,r=rOprNGfwEbeRWgbNEkqO%hvYDpWUa2RaTCAfuxFIlj)hNlF\$k0,'
@@ -47,7 +46,8 @@ void main() {
       scram.handleServerFirst(serverFirst, 'pencil');
 
       expect(
-        scram.verifyServerFinal('v=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='),
+        scram.verifyServerFinal(
+            'v=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='),
         isFalse,
       );
     });

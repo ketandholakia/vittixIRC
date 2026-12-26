@@ -51,8 +51,8 @@ void main() {
 
     test('PRIVMSG text is not a whois reply', () {
       expect(IrcParser.isWhoisLine(tricky), isFalse);
-      expect(IrcParser.isWhoisLine(':server 311 me bob user host * :Bob'),
-          isTrue);
+      expect(
+          IrcParser.isWhoisLine(':server 311 me bob user host * :Bob'), isTrue);
     });
 
     test('PRIVMSG text is not a server notice', () {
@@ -439,15 +439,16 @@ void main() {
 
     test('timeFromTags returns null without tags or with junk', () {
       expect(IrcParser.timeFromTags(':nick!u@h PRIVMSG #c :hi'), isNull);
-      expect(IrcParser.timeFromTags('@other=1 :nick!u@h PRIVMSG #c :hi'), isNull);
-      expect(IrcParser.timeFromTags('@time=not-a-date :nick!u@h PRIVMSG #c :hi'),
+      expect(
+          IrcParser.timeFromTags('@other=1 :nick!u@h PRIVMSG #c :hi'), isNull);
+      expect(
+          IrcParser.timeFromTags('@time=not-a-date :nick!u@h PRIVMSG #c :hi'),
           isNull);
     });
 
     test('parsePrivMsg uses the server timestamp when present', () {
       final msg = IrcParser.parsePrivMsg(
-        line:
-            '@time=2024-06-01T12:00:00.000Z :alice!u@h PRIVMSG #chan :hello',
+        line: '@time=2024-06-01T12:00:00.000Z :alice!u@h PRIVMSG #chan :hello',
         myNick: 'me',
       );
 
@@ -467,7 +468,8 @@ void main() {
 
   group('CAP lines', () {
     test('parses ACK with trailing caps', () {
-      final cap = IrcParser.parseCapLine(':server CAP me ACK :sasl server-time');
+      final cap =
+          IrcParser.parseCapLine(':server CAP me ACK :sasl server-time');
 
       expect(cap!.subcommand, 'ACK');
       expect(cap.caps, ['sasl', 'server-time']);
@@ -601,8 +603,8 @@ void main() {
   group('tag values', () {
     test('extracts a tag value', () {
       expect(
-        IrcParser.tagValueFromLine('@msgid=abc;batch=root1 :n!u@h PRIVMSG #c :x',
-            'batch'),
+        IrcParser.tagValueFromLine(
+            '@msgid=abc;batch=root1 :n!u@h PRIVMSG #c :x', 'batch'),
         'root1',
       );
     });

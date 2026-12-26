@@ -77,9 +77,8 @@ class _ChannelListScreenState extends State<ChannelListScreen> {
     if (msg == null) return;
 
     final myNick = widget.server.nickname.toLowerCase();
-    final channelName = msg.target.toLowerCase() == myNick
-        ? msg.sender
-        : msg.target;
+    final channelName =
+        msg.target.toLowerCase() == myNick ? msg.sender : msg.target;
     final target = channelName.toLowerCase();
 
     setState(() {
@@ -151,13 +150,13 @@ class _ChannelListScreenState extends State<ChannelListScreen> {
         ],
       ),
     );
-    
+
     controller.dispose();
-    
+
     if (channel == null) return;
-    
+
     widget.irc.sendRaw('JOIN $channel');
-    
+
     setState(() {
       if (!_channels.any((c) => c.name == channel)) {
         _channels.add(Channel(name: channel));
@@ -189,7 +188,8 @@ class _ChannelListScreenState extends State<ChannelListScreen> {
             Text(widget.server.name),
             Text(
               widget.server.host,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
+              style:
+                  const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
             ),
           ],
         ),

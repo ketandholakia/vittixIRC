@@ -14,9 +14,8 @@ class HistoryCleanupService {
     final prefs = await SharedPreferences.getInstance();
 
     final lastCleanupText = prefs.getString(_lastCleanupKey);
-    final lastCleanup = lastCleanupText == null
-        ? null
-        : DateTime.tryParse(lastCleanupText);
+    final lastCleanup =
+        lastCleanupText == null ? null : DateTime.tryParse(lastCleanupText);
 
     final now = DateTime.now();
 

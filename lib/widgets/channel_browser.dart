@@ -216,16 +216,20 @@ class _ChannelBrowserState extends State<ChannelBrowser> {
                               ),
                             ),
                           ),
-                        ).animate(
-                          delay: Duration(milliseconds: (index * 25).clamp(0, 300)),
-                        ).slideX(
-                          begin: 0.05,
-                          end: 0,
-                          duration: const Duration(milliseconds: 250),
-                          curve: Curves.easeOutQuad,
-                        ).fadeIn(
-                          duration: const Duration(milliseconds: 250),
-                        );
+                        )
+                            .animate(
+                              delay: Duration(
+                                  milliseconds: (index * 25).clamp(0, 300)),
+                            )
+                            .slideX(
+                              begin: 0.05,
+                              end: 0,
+                              duration: const Duration(milliseconds: 250),
+                              curve: Curves.easeOutQuad,
+                            )
+                            .fadeIn(
+                              duration: const Duration(milliseconds: 250),
+                            );
                       },
                     ),
             ),

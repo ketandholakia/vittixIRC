@@ -31,8 +31,8 @@ class StsPolicy {
       host: host,
       securePort: json['securePort'] as int? ?? 0,
       durationSeconds: json['durationSeconds'] as int? ?? 0,
-      createdAt:
-          DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now(),
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
 }

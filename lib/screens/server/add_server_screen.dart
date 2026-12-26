@@ -187,6 +187,13 @@ class _AddServerScreenState extends State<AddServerScreen> {
   late final TextEditingController _passwordCtrl;
   late final TextEditingController _channelCtrl;
 
+  final _serverPasswordCtrl = TextEditingController(),
+      _nickServCtrl = TextEditingController(),
+      _commandsCtrl = TextEditingController(),
+      _certCtrl = TextEditingController(),
+      _keyCtrl = TextEditingController(),
+      _keyPasswordCtrl = TextEditingController();
+  String _saslMechanism = 'auto';
   bool _useTls = true;
   bool _useSasl = false;
   String? _selectedPresetName;
@@ -217,6 +224,13 @@ class _AddServerScreenState extends State<AddServerScreen> {
     _channelCtrl =
         TextEditingController(text: server?.defaultChannel ?? '#test');
 
+    _serverPasswordCtrl.text = server?.serverPassword ?? '';
+    _nickServCtrl.text = server?.nickServPassword ?? '';
+    _commandsCtrl.text = server?.autoCommands.join('\n') ?? '';
+    _certCtrl.text = server?.clientCertificatePath ?? '';
+    _keyCtrl.text = server?.clientPrivateKeyPath ?? '';
+    _keyPasswordCtrl.text = server?.clientKeyPassword ?? '';
+    _saslMechanism = server?.saslMechanism ?? 'auto';
     _useTls = server?.useTls ?? true;
     _useSasl = server?.useSasl ?? false;
 
@@ -326,6 +340,16 @@ class _AddServerScreenState extends State<AddServerScreen> {
     _usernameCtrl.dispose();
     _realNameCtrl.dispose();
     _passwordCtrl.dispose();
+    for (final controller in [
+      _serverPasswordCtrl,
+      _nickServCtrl,
+      _commandsCtrl,
+      _certCtrl,
+      _keyCtrl,
+      _keyPasswordCtrl
+    ]) {
+      controller.dispose();
+    }
     _channelCtrl.dispose();
     _presetSearchCtrl.dispose();
     _bouncerNetworkCtrl.dispose();
@@ -448,6 +472,26 @@ class _AddServerScreenState extends State<AddServerScreen> {
       port: int.parse(_portCtrl.text.trim()),
       useTls: _useTls,
       useSasl: _useSasl,
+      saslMechanism: _saslMechanism,
+      serverPassword:
+          _serverPasswordCtrl.text.isEmpty ? null : _serverPasswordCtrl.text,
+      nickServPassword: _nickServCtrl.text.isEmpty ? null : _nickServCtrl.text,
+      autoCommands: _commandsCtrl.text
+          .split('\n')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList(),
+      clientCertificatePath:
+          _certCtrl.text.trim().isEmpty ? null : _certCtrl.text.trim(),
+      clientPrivateKeyPath:
+          _keyCtrl.text.trim().isEmpty ? null : _keyCtrl.text.trim(),
+      clientKeyPassword:
+          _keyPasswordCtrl.text.isEmpty ? null : _keyPasswordCtrl.text,
+      profileType: _profileType,
+      bouncerType: _profileType == IrcConnectionProfileType.bouncer
+          ? _bouncerType
+          : null,
+      bouncerNetwork: _bouncerNetworkCtrl.text.trim(),
       nickname: _nickCtrl.text.trim(),
       username: _usernameCtrl.text.trim(),
       realName: _realNameCtrl.text.trim(),
@@ -512,103 +556,111 @@ class _AddServerScreenState extends State<AddServerScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               const Text(
-                'Server Details',
+                '1. Network and identity',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 14),
-              if (widget.existingServer == null) ...[
-                if (_favoritePresets.isNotEmpty) ...[
-                  Text(
-                    'Favorites',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: _favoritePresets
-                        .map(
-                          (preset) => ActionChip(
-                            avatar: CircleAvatar(
-                              backgroundColor:
-                                  preset.accent.withValues(alpha: 0.15),
-                              foregroundColor: preset.accent,
-                              child: Icon(preset.icon, size: 14),
+              if (widget.existingServer == null)
+                ExpansionTile(
+                    title: const Text('Choose a network preset'),
+                    subtitle: Text(_selectedPresetName ?? 'Custom network'),
+                    children: [
+                      if (widget.existingServer == null) ...[
+                        if (_favoritePresets.isNotEmpty) ...[
+                          Text(
+                            'Favorites',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 10,
+                            children: _favoritePresets
+                                .map(
+                                  (preset) => ActionChip(
+                                    avatar: CircleAvatar(
+                                      backgroundColor:
+                                          preset.accent.withValues(alpha: 0.15),
+                                      foregroundColor: preset.accent,
+                                      child: Icon(preset.icon, size: 14),
+                                    ),
+                                    label: Text(preset.name),
+                                    onPressed: () => _applyPreset(preset),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        if (_recentPresets.isNotEmpty) ...[
+                          Text(
+                            'Recent',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 10),
+                          ..._recentPresets.map(_buildPresetCard),
+                          const SizedBox(height: 14),
+                        ],
+                        TextField(
+                          controller: _presetSearchCtrl,
+                          decoration:
+                              _decoration('Search presets', Icons.search)
+                                  .copyWith(
+                            hintText: 'Filter by network, host, or channel',
+                            suffixIcon: _presetSearchCtrl.text.isEmpty
+                                ? null
+                                : IconButton(
+                                    onPressed: () {
+                                      _presetSearchCtrl.clear();
+                                      setState(() {});
+                                    },
+                                    icon: const Icon(Icons.clear),
+                                    tooltip: 'Clear search',
+                                  ),
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const SizedBox(height: 14),
+                        DropdownButtonFormField<String>(
+                          initialValue: _selectedPresetName,
+                          decoration:
+                              _decoration('Preset Server', Icons.public),
+                          hint: const Text('Choose a recommended network'),
+                          items: _buildPresetDropdownItems(),
+                          onChanged: (name) {
+                            if (name == null) return;
+                            final preset = _presetByName(name);
+                            if (preset == null) return;
+                            _applyPreset(preset);
+                          },
+                        ),
+                        if (_selectedPreset != null) ...[
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => _applyPreset(_selectedPreset!),
+                              icon: const Icon(Icons.refresh),
+                              label: const Text('Reset to preset'),
                             ),
-                            label: Text(preset.name),
-                            onPressed: () => _applyPreset(preset),
                           ),
-                        )
-                        .toList(),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (_recentPresets.isNotEmpty) ...[
-                  Text(
-                    'Recent',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 10),
-                  ..._recentPresets.map(_buildPresetCard),
-                  const SizedBox(height: 14),
-                ],
-                TextField(
-                  controller: _presetSearchCtrl,
-                  decoration:
-                      _decoration('Search presets', Icons.search).copyWith(
-                    hintText: 'Filter by network, host, or channel',
-                    suffixIcon: _presetSearchCtrl.text.isEmpty
-                        ? null
-                        : IconButton(
-                            onPressed: () {
-                              _presetSearchCtrl.clear();
-                              setState(() {});
-                            },
-                            icon: const Icon(Icons.clear),
-                            tooltip: 'Clear search',
+                        ],
+                        if (_filteredPresets.isEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text(
+                            'No presets match your search.',
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedPresetName,
-                  decoration: _decoration('Preset Server', Icons.public),
-                  hint: const Text('Choose a recommended network'),
-                  items: _buildPresetDropdownItems(),
-                  onChanged: (name) {
-                    if (name == null) return;
-                    final preset = _presetByName(name);
-                    if (preset == null) return;
-                    _applyPreset(preset);
-                  },
-                ),
-                if (_selectedPreset != null) ...[
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => _applyPreset(_selectedPreset!),
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Reset to preset'),
-                    ),
-                  ),
-                ],
-                if (_filteredPresets.isEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    'No presets match your search.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
-                const SizedBox(height: 14),
-              ],
+                        ],
+                        const SizedBox(height: 14),
+                      ],
+                    ]),
               _field(
                 controller: _nameCtrl,
                 label: 'Server Name',
@@ -632,6 +684,11 @@ class _AddServerScreenState extends State<AddServerScreen> {
                   return null;
                 },
               ),
+              _field(
+                controller: _nickCtrl,
+                label: 'Nickname',
+                icon: Icons.person,
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Use TLS / SSL'),
@@ -642,95 +699,151 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 },
               ),
               const SizedBox(height: 20),
+              ExpansionTile(
+                  title: const Text('Advanced authentication & connection'),
+                  initiallyExpanded: widget.existingServer != null && _useSasl,
+                  children: [
+                    const Text(
+                      'Connection Profile',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 14),
+                    DropdownButtonFormField<IrcConnectionProfileType>(
+                      initialValue: _profileType,
+                      decoration:
+                          _decoration('Profile Type', Icons.account_tree),
+                      items: const [
+                        DropdownMenuItem(
+                          value: IrcConnectionProfileType.normal,
+                          child: Text('Normal IRC Server'),
+                        ),
+                        DropdownMenuItem(
+                          value: IrcConnectionProfileType.bouncer,
+                          child: Text('IRC Bouncer'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _profileType = value);
+                      },
+                    ),
+                    if (_profileType == IrcConnectionProfileType.bouncer) ...[
+                      const SizedBox(height: 14),
+                      DropdownButtonFormField<IrcBouncerType>(
+                        initialValue: _bouncerType,
+                        decoration: _decoration('Bouncer Type', Icons.hub),
+                        items: const [
+                          DropdownMenuItem(
+                              value: IrcBouncerType.znc, child: Text('ZNC')),
+                          DropdownMenuItem(
+                              value: IrcBouncerType.soju, child: Text('soju')),
+                          DropdownMenuItem(
+                              value: IrcBouncerType.other,
+                              child: Text('Other')),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => _bouncerType = value);
+                        },
+                      ),
+                      const SizedBox(height: 14),
+                      _field(
+                        controller: _bouncerNetworkCtrl,
+                        label: 'Bouncer Network Name',
+                        icon: Icons.router,
+                        requiredField: false,
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    const Text(
+                      'User Details',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 14),
+                    _field(
+                      controller: _usernameCtrl,
+                      label: 'Username',
+                      icon: Icons.account_circle,
+                    ),
+                    _field(
+                      controller: _realNameCtrl,
+                      label: 'Real Name',
+                      icon: Icons.badge,
+                    ),
+                    _field(
+                      controller: _passwordCtrl,
+                      label: 'SASL password',
+                      icon: Icons.lock,
+                      validator: (value) => _useSasl && (value?.isEmpty ?? true)
+                          ? 'Enter your SASL password'
+                          : null,
+                      requiredField: false,
+                      obscureText: true,
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Use SASL Login'),
+                      subtitle:
+                          const Text('Authenticate before joining channels'),
+                      value: _useSasl,
+                      onChanged: (value) {
+                        setState(() => _useSasl = value);
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    DropdownButtonFormField<String>(
+                        initialValue: _saslMechanism,
+                        decoration:
+                            _decoration('SASL mechanism', Icons.security),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'auto', child: Text('Automatic')),
+                          DropdownMenuItem(
+                              value: 'SCRAM-SHA-256',
+                              child: Text('SCRAM-SHA-256')),
+                          DropdownMenuItem(
+                              value: 'PLAIN', child: Text('PLAIN (use TLS)'))
+                        ],
+                        onChanged: (v) => setState(() => _saslMechanism = v!)),
+                    _field(
+                        controller: _serverPasswordCtrl,
+                        label: 'Server password (PASS)',
+                        icon: Icons.lock,
+                        requiredField: false,
+                        obscureText: true),
+                    _field(
+                        controller: _nickServCtrl,
+                        label: 'NickServ password',
+                        icon: Icons.lock,
+                        requiredField: false,
+                        obscureText: true),
+                    TextFormField(
+                        controller: _commandsCtrl,
+                        maxLines: 3,
+                        decoration: _decoration(
+                            'Auto-commands (one raw IRC command per line)',
+                            Icons.terminal)),
+                    _field(
+                        controller: _certCtrl,
+                        label: 'Client certificate PEM path',
+                        icon: Icons.verified_user,
+                        requiredField: false),
+                    _field(
+                        controller: _keyCtrl,
+                        label: 'Client private-key PEM path',
+                        icon: Icons.key,
+                        requiredField: false),
+                    _field(
+                        controller: _keyPasswordCtrl,
+                        label: 'Private-key password',
+                        icon: Icons.lock,
+                        requiredField: false,
+                        obscureText: true),
+                  ]),
               const Text(
-                'Connection Profile',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<IrcConnectionProfileType>(
-                initialValue: _profileType,
-                decoration: _decoration('Profile Type', Icons.account_tree),
-                items: const [
-                  DropdownMenuItem(
-                    value: IrcConnectionProfileType.normal,
-                    child: Text('Normal IRC Server'),
-                  ),
-                  DropdownMenuItem(
-                    value: IrcConnectionProfileType.bouncer,
-                    child: Text('IRC Bouncer'),
-                  ),
-                ],
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() => _profileType = value);
-                },
-              ),
-              if (_profileType == IrcConnectionProfileType.bouncer) ...[
-                const SizedBox(height: 14),
-                DropdownButtonFormField<IrcBouncerType>(
-                  initialValue: _bouncerType,
-                  decoration: _decoration('Bouncer Type', Icons.hub),
-                  items: const [
-                    DropdownMenuItem(
-                        value: IrcBouncerType.znc, child: Text('ZNC')),
-                    DropdownMenuItem(
-                        value: IrcBouncerType.soju, child: Text('soju')),
-                    DropdownMenuItem(
-                        value: IrcBouncerType.other, child: Text('Other')),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _bouncerType = value);
-                  },
-                ),
-                const SizedBox(height: 14),
-                _field(
-                  controller: _bouncerNetworkCtrl,
-                  label: 'Bouncer Network Name',
-                  icon: Icons.router,
-                  requiredField: false,
-                ),
-              ],
-              const SizedBox(height: 20),
-              const Text(
-                'User Details',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 14),
-              _field(
-                controller: _nickCtrl,
-                label: 'Nickname',
-                icon: Icons.person,
-              ),
-              _field(
-                controller: _usernameCtrl,
-                label: 'Username',
-                icon: Icons.account_circle,
-              ),
-              _field(
-                controller: _realNameCtrl,
-                label: 'Real Name',
-                icon: Icons.badge,
-              ),
-              _field(
-                controller: _passwordCtrl,
-                label: 'Password / SASL Password',
-                icon: Icons.lock,
-                requiredField: false,
-                obscureText: true,
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Use SASL Login'),
-                subtitle: const Text('Authenticate before joining channels'),
-                value: _useSasl,
-                onChanged: (value) {
-                  setState(() => _useSasl = value);
-                },
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Default Channel',
+                'Join a channel (optional)',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 14),
@@ -740,7 +853,7 @@ class _AddServerScreenState extends State<AddServerScreen> {
                 icon: Icons.tag,
                 validator: (value) {
                   final text = value?.trim() ?? '';
-                  if (text.isEmpty) return 'Channel is required';
+                  if (text.isEmpty) return null;
                   if (!text.startsWith('#')) {
                     return 'Channel must start with #';
                   }
